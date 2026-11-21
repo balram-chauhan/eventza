@@ -116,6 +116,15 @@ class NotificationService {
     }
   }
 
+  /// Debug aid: a reminder in ~1 minute that opens today's digest flow.
+  Future<void> scheduleTest() => _scheduleOne(
+        id: 9999,
+        at: tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1)),
+        title: 'Eventza test reminder',
+        body: 'Reminders are working on this device.',
+        payload: '',
+      );
+
   Future<void> _scheduleOne({
     required int id,
     required tz.TZDateTime at,

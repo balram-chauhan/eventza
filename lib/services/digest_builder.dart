@@ -34,11 +34,13 @@ class DigestBuilder {
   }
 
   /// Applies the editable per-event template.
-  static String eventLine(InviteEvent e, String template) => template
+  static String eventLine(InviteEvent e, String template,
+          [Map<String, String> short = const {}]) =>
+      template
       .replaceAll('{event_name}', e.name)
       .replaceAll('{time}', formatTime(e))
       .replaceAll('{venue}', e.venue)
-      .replaceAll('{calendar_link}', calendarLink(e));
+      .replaceAll('{calendar_link}', _link(e, short));
 
   /// "Today: A, 6 PM, Hall · B, 4 PM, Lawns. Add to calendar: l1 · l2"
   /// [prefix] is "Today" or "Tomorrow", or pass [onDemand] for a new invite.
@@ -46,19 +48,32 @@ class DigestBuilder {
     List<InviteEvent> events,
     String template, {
     String prefix = 'Today',
+    Map<String, String> short = const {},
   }) {
     if (events.isEmpty) return '';
-    final lines = events.map((e) => eventLine(e, template)).join(' · ');
-    return '$prefix: $lines${_calendarTail(events, template)}';
+    final lines = events.map((e) => eventLine(e, template, short)).join(' · ');
+    return '$prefix: $lines${_calendarTail(events, template, short)}';
   }
 
-  static String onDemand(InviteEvent e, String template) =>
-      'New invite added: ${eventLine(e, template)}${_calendarTail([e], template)}';
+  /// Full URLs for [events]; hand these to the shortener first.
+  static List<String> linksFor(Iterable<InviteEvent> events) =>
+      events.map(calendarLink).toList();
+
+  static String _link(InviteEvent e, Map<String, String> short) {
+    final full = calendarLink(e);
+    return short[full] ?? full;
+  }
+
+  static String onDemand(InviteEvent e, String template,
+          [Map<String, String> short = const {}]) =>
+      'New invite added: ${eventLine(e, template, short)}'
+      '${_calendarTail([e], template, short)}';
 
   /// Links are appended only when the template doesn't already embed them.
-  static String _calendarTail(List<InviteEvent> events, String template) {
+  static String _calendarTail(
+      List<InviteEvent> events, String template, Map<String, String> short) {
     if (template.contains('{calendar_link}')) return '';
-    return '. Add to calendar: ${events.map(calendarLink).join(' · ')}';
+    return '. Add to calendar: ${events.map((e) => _link(e, short)).join(' · ')}';
   }
 
   static String notificationTitle(int count, {required bool tomorrow}) {

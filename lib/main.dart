@@ -51,11 +51,15 @@ class _EventzaAppState extends ConsumerState<EventzaApp> {
         .toList();
     if (events.isEmpty) return;
     final template = (await ref.read(settingsProvider.future)).template;
-    await ShareService.toWhatsApp(DigestBuilder.digest(
+    await ShareService.shareBuilt(
       events,
-      template,
-      prefix: parts[0] == 'tomorrow' ? 'Tomorrow' : 'Today',
-    ));
+      (short) => DigestBuilder.digest(
+        events,
+        template,
+        prefix: parts[0] == 'tomorrow' ? 'Tomorrow' : 'Today',
+        short: short,
+      ),
+    );
   }
 
   @override

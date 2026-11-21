@@ -45,10 +45,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final saved = await _save();
     if (saved == null) return;
     final template = (await ref.read(settingsProvider.future)).template;
-    final text = saved.length == 1
-        ? DigestBuilder.onDemand(saved.first, template)
-        : DigestBuilder.digest(saved, template, prefix: 'New invites added');
-    await ShareService.toWhatsApp(text);
+    await ShareService.shareBuilt(
+      saved,
+      (short) => saved.length == 1
+          ? DigestBuilder.onDemand(saved.first, template, short)
+          : DigestBuilder.digest(saved, template,
+              prefix: 'New invites added', short: short),
+    );
     if (mounted) Navigator.pop(context, true);
   }
 

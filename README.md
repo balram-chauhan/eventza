@@ -10,8 +10,9 @@ No backend, no accounts.
 flutter pub get
 flutter run
 ```
-Open **Settings** and paste your Gemini API key (kept in the OS secure store,
-never in code). The model name is editable (default `gemini-2.5-flash`).
+For real use, deploy the proxy in `worker/` (holds the Gemini key; see its README)
+and run with `--dart-define=EVENTZA_API_URL=... --dart-define=EVENTZA_APP_TOKEN=...`.
+Without those, Settings shows a developer-only Gemini key field.
 
 ## Layout
 - `lib/models` — `InviteEvent`, `ReminderLead`
@@ -20,7 +21,7 @@ never in code). The model name is editable (default `gemini-2.5-flash`).
 - `lib/screens` — home (grouped events, today banner), review/edit, settings (cadence, times, message template)
 
 ## Notes
-- Calendar links are full Google Calendar URLs (no shortener, so no event data leaves
-  the device). They are long, so messages exceed the doc's ~300-character target.
+- Calendar links are shortened with is.gd when a message is built (event name, date and
+  venue are inside the URL, so they are sent to is.gd). If shortening fails, the full URL is used.
 - Android reminders are scheduled inexact (may fire a few minutes late) to avoid the
   exact-alarm permission. iOS caps pending notifications at 64; we schedule the next 40.

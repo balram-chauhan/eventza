@@ -1,0 +1,13 @@
+name = "eventza-proxy"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+MODEL = "gemini-2.5-flash"
+
+# Per-IP rate limit: 10 scans per minute.
+[[unsafe.bindings]]
+name = "LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }

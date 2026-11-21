@@ -14,12 +14,19 @@ class ParseException implements Exception {
   String toString() => message;
 }
 
-/// Calls Google's Gemini API directly from the device with the user's own key.
+/// Build-time proxy config (`--dart-define=EVENTZA_API_URL=... EVENTZA_APP_TOKEN=...`).
+/// When set, the Gemini key lives on the proxy and phones never need one.
+const proxyUrl = String.fromEnvironment('EVENTZA_API_URL');
+const proxyToken = String.fromEnvironment('EVENTZA_APP_TOKEN');
+bool get usesProxy => proxyUrl.isNotEmpty;
+
+/// Reads an invite with Gemini: through the proxy when configured, otherwise
+/// directly with a developer-supplied key.
 class GeminiParser {
-  GeminiParser({required this.apiKey, required this.model, http.Client? client})
+  GeminiParser({this.apiKey, required this.model, http.Client? client})
       : _client = client ?? http.Client();
 
-  final String apiKey;
+  final String? apiKey;
   final String model;
   final http.Client _client;
 
@@ -63,10 +70,12 @@ class GeminiParser {
         'choose the next upcoming occurrence. Leave time empty if not stated. '
         'Return only JSON.';
 
-    final uri = Uri.https(
-      'generativelanguage.googleapis.com',
-      '/v1beta/models/$model:generateContent',
-    );
+    final uri = usesProxy
+        ? Uri.parse(proxyUrl)
+        : Uri.https(
+            'generativelanguage.googleapis.com',
+            '/v1beta/models/$model:generateContent',
+          );
     final http.Response res;
     try {
       res = await _client
@@ -74,7 +83,8 @@ class GeminiParser {
             uri,
             headers: {
               'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey,
+              if (usesProxy) 'x-eventza-token': proxyToken,
+              if (!usesProxy) 'x-goog-api-key': apiKey ?? '',
             },
             body: jsonEncode({
               'contents': [

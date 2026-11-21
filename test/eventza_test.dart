@@ -5,7 +5,11 @@ import 'package:eventza/models/reminder_lead.dart';
 import 'package:eventza/services/digest_builder.dart';
 import 'package:eventza/services/gemini_parser.dart';
 import 'package:eventza/services/settings_store.dart';
+import 'package:eventza/services/url_shortener.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 InviteEvent ev(String name, int h, String venue, {int day = 5}) => InviteEvent(
       id: name,
@@ -95,5 +99,24 @@ void main() {
   test('bad Gemini response gives a friendly error', () {
     expect(() => GeminiParser.parseResponse('{}', '/x', ReminderLead.both),
         throwsA(isA<ParseException>()));
+  });
+
+  test('short links replace long ones; failures fall back to full URL', () async {
+    SharedPreferences.setMockInitialValues({});
+    final full = DigestBuilder.calendarLink(sangeet);
+    final ok = UrlShortener(
+        client: MockClient((_) async =>
+            http.Response('{"shorturl":"https://is.gd/abc123"}', 200)));
+    final short = await ok.shortenAll([full]);
+    final text = DigestBuilder.digest([sangeet], defaultEventTemplate, short: short);
+    expect(text, endsWith('Add to calendar: https://is.gd/abc123'));
+    expect(text.length, lessThan(120));
+
+    SharedPreferences.setMockInitialValues({});
+    final down = UrlShortener(client: MockClient((_) async => http.Response('', 500)));
+    final none = await down.shortenAll([full]);
+    expect(none, isEmpty);
+    expect(DigestBuilder.digest([sangeet], defaultEventTemplate, short: none),
+        contains('calendar.google.com'));
   });
 }

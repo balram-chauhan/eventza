@@ -53,7 +53,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (source == null || !mounted) return;
 
     final key = await ref.read(settingsStoreProvider).apiKey();
-    if (key == null || key.isEmpty) {
+    if (!usesProxy && (key == null || key.isEmpty)) {
       if (!mounted) return;
       _snack('Add your Gemini API key in Settings first.');
       Navigator.push(
@@ -198,8 +198,8 @@ class _EventList extends ConsumerWidget {
       if (todays.isNotEmpty)
         _TodayBanner(
           count: todays.length,
-          onShare: () => ShareService.toWhatsApp(
-              DigestBuilder.digest(todays, template)),
+          onShare: () => ShareService.shareBuilt(todays,
+              (short) => DigestBuilder.digest(todays, template, short: short)),
         ),
       ..._grouped(context, ref, upcoming),
       if (past.isNotEmpty) ...[
@@ -316,8 +316,8 @@ class _EventTile extends ConsumerWidget {
           trailing: IconButton(
             tooltip: 'Send to family on WhatsApp',
             icon: const Icon(Icons.share_outlined, color: Brand.teal),
-            onPressed: () => ShareService.toWhatsApp(
-                DigestBuilder.onDemand(event, template)),
+            onPressed: () => ShareService.shareBuilt([event],
+                (short) => DigestBuilder.onDemand(event, template, short)),
           ),
           onTap: () => Navigator.push(
             context,

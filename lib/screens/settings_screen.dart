@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/reminder_lead.dart';
 import '../providers.dart';
 import '../services/digest_builder.dart';
+import '../services/gemini_parser.dart';
 import '../services/settings_store.dart';
 import '../models/invite_event.dart';
 
@@ -94,28 +95,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Invite reading (Gemini)',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _key,
-            obscureText: _hideKey,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: InputDecoration(
-              labelText: 'Gemini API key',
-              helperText: 'Stored securely on this device only.',
-              suffixIcon: IconButton(
-                icon: Icon(_hideKey ? Icons.visibility : Icons.visibility_off),
-                onPressed: () => setState(() => _hideKey = !_hideKey),
+          if (!usesProxy) ...[
+            Text('Developer: Gemini key',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _key,
+              obscureText: _hideKey,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: 'Gemini API key',
+                helperText:
+                    'Only for development builds without the proxy. Stored securely on this device.',
+                suffixIcon: IconButton(
+                  icon: Icon(_hideKey ? Icons.visibility : Icons.visibility_off),
+                  onPressed: () => setState(() => _hideKey = !_hideKey),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _model,
-            decoration: const InputDecoration(labelText: 'Gemini model'),
-          ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _model,
+              decoration: const InputDecoration(labelText: 'Gemini model'),
+            ),
+          ],
           const Divider(height: 40),
           Text('Reminders', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
@@ -169,6 +173,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: const Text('Reset to default'),
           ),
           const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final n = ref.read(notificationProvider);
+              final messenger = ScaffoldMessenger.of(context);
+              await n.requestPermissions();
+              await n.scheduleTest();
+              messenger.showSnackBar(const SnackBar(
+                  content: Text('Test reminder arrives in about 1 minute. '
+                      'Put the app in the background.')));
+            },
+            icon: const Icon(Icons.notifications_active_outlined),
+            label: const Text('Send a test reminder'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          ),
+          const SizedBox(height: 12),
           FilledButton(onPressed: _save, child: const Text('Save')),
         ],
       ),
