@@ -1,0 +1,160 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:uuid/uuid.dart';
+
+import '../models/invite_event.dart';
+import '../models/reminder_lead.dart';
+
+class ParseException implements Exception {
+  ParseException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Calls Google's Gemini API directly from the device with the user's own key.
+class GeminiParser {
+  GeminiParser({required this.apiKey, required this.model, http.Client? client})
+      : _client = client ?? http.Client();
+
+  final String apiKey;
+  final String model;
+  final http.Client _client;
+
+  static const _schema = {
+    'type': 'OBJECT',
+    'properties': {
+      'events': {
+        'type': 'ARRAY',
+        'items': {
+          'type': 'OBJECT',
+          'properties': {
+            'event_name': {'type': 'STRING'},
+            'date': {'type': 'STRING', 'description': 'YYYY-MM-DD'},
+            'time': {
+              'type': 'STRING',
+              'description': 'HH:mm 24-hour, empty if not stated',
+            },
+            'venue': {'type': 'STRING'},
+            'address': {'type': 'STRING'},
+          },
+          'required': ['event_name', 'date', 'venue'],
+        },
+      },
+    },
+    'required': ['events'],
+  };
+
+  Future<List<InviteEvent>> parse(
+    File image, {
+    required ReminderLead lead,
+    DateTime? today,
+  }) async {
+    final now = today ?? DateTime.now();
+    final bytes = await image.readAsBytes();
+    final prompt = 'This is a photo of an invitation (e.g. a wedding with '
+        'several ceremonies such as haldi, mehendi, sangeet, wedding, '
+        'reception). Extract EVERY separate event as its own entry with name '
+        '(include the family/host name if shown, e.g. "Sharma Sangeet"), '
+        'date, 24-hour time, venue and street address if present. Today is '
+        '${now.toIso8601String().substring(0, 10)}; if the year is missing, '
+        'choose the next upcoming occurrence. Leave time empty if not stated. '
+        'Return only JSON.';
+
+    final uri = Uri.https(
+      'generativelanguage.googleapis.com',
+      '/v1beta/models/$model:generateContent',
+    );
+    final http.Response res;
+    try {
+      res = await _client
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            body: jsonEncode({
+              'contents': [
+                {
+                  'parts': [
+                    {'text': prompt},
+                    {
+                      'inline_data': {
+                        'mime_type': _mime(image.path),
+                        'data': base64Encode(bytes),
+                      },
+                    },
+                  ],
+                },
+              ],
+              'generationConfig': {
+                'responseMimeType': 'application/json',
+                'responseSchema': _schema,
+                'temperature': 0,
+              },
+            }),
+          )
+          .timeout(const Duration(seconds: 60));
+    } on SocketException {
+      throw ParseException('No internet connection. Try again online.');
+    }
+
+    if (res.statusCode != 200) {
+      var detail = '';
+      try {
+        detail = (jsonDecode(res.body)['error']['message'] as String?) ?? '';
+      } catch (_) {}
+      throw ParseException('Gemini error ${res.statusCode}. $detail'.trim());
+    }
+    return parseResponse(res.body, image.path, lead);
+  }
+
+  /// Visible for testing.
+  static List<InviteEvent> parseResponse(
+    String body,
+    String imagePath,
+    ReminderLead lead,
+  ) {
+    try {
+      final text = jsonDecode(body)['candidates'][0]['content']['parts'][0]
+          ['text'] as String;
+      final list = (jsonDecode(text)['events'] as List).cast<Map>();
+      const uuid = Uuid();
+      return [
+        for (final m in list)
+          () {
+            final d = DateTime.parse(m['date'] as String);
+            final t = (m['time'] as String?)?.trim() ?? '';
+            final parts = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(t);
+            return InviteEvent(
+              id: uuid.v4(),
+              name: (m['event_name'] as String).trim(),
+              date: DateTime(d.year, d.month, d.day),
+              hour: parts == null ? null : int.parse(parts.group(1)!),
+              minute: parts == null ? null : int.parse(parts.group(2)!),
+              venue: ((m['venue'] as String?) ?? '').trim(),
+              address: ((m['address'] as String?) ?? '').trim().isEmpty
+                  ? null
+                  : (m['address'] as String).trim(),
+              sourceImage: imagePath,
+              reminderLead: lead,
+            );
+          }(),
+      ];
+    } catch (_) {
+      throw ParseException(
+          'Could not read any events from that image. Try a clearer photo.');
+    }
+  }
+
+  static String _mime(String path) {
+    final l = path.toLowerCase();
+    if (l.endsWith('.png')) return 'image/png';
+    if (l.endsWith('.webp')) return 'image/webp';
+    if (l.endsWith('.heic')) return 'image/heic';
+    return 'image/jpeg';
+  }
+}
