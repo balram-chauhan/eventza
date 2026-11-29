@@ -4,7 +4,7 @@
 // Secrets (set with `wrangler secret put`, never committed):
 //   GEMINI_API_KEY  your Google AI Studio key
 //   APP_TOKEN       any long random string; also baked into the app build
-// Optional var: MODEL (default gemini-2.5-flash)
+// Optional var: MODEL (default gemini-flash-latest)
 
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
@@ -26,7 +26,7 @@ export default {
       if (!success) return new Response("Too many requests", { status: 429 });
     }
 
-    const model = env.MODEL || "gemini-2.5-flash";
+    const model = env.MODEL || "gemini-flash-latest";
     const upstream = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {

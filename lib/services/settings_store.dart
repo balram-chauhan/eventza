@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/reminder_lead.dart';
 
 const defaultEventTemplate = '{event_name}, {time}, {venue}';
-const defaultGeminiModel = 'gemini-2.5-flash';
+const defaultGeminiModel = 'gemini-flash-latest';
 
 class AppSettings {
   const AppSettings({
