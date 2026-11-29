@@ -2,9 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'providers.dart';
+import 'models/invite_event.dart';
 import 'screens/home_screen.dart';
+import 'screens/message_preview_screen.dart';
 import 'services/digest_builder.dart';
-import 'services/share_service.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -18,6 +19,8 @@ class EventzaApp extends ConsumerStatefulWidget {
   @override
   ConsumerState<EventzaApp> createState() => _EventzaAppState();
 }
+
+final navigatorKey = GlobalKey<NavigatorState>();
 
 class _EventzaAppState extends ConsumerState<EventzaApp> {
   @override
@@ -36,35 +39,56 @@ class _EventzaAppState extends ConsumerState<EventzaApp> {
     if (launch != null) _openDigest(launch);
   }
 
-  /// A digest notification was tapped: open WhatsApp with the message ready.
+  /// A digest notification was tapped: show the message with a Share button.
   Future<void> _openDigest(String payload) async {
     final parts = payload.split('|');
+    final template = (await ref.read(settingsProvider.future)).template;
+
+    // Payload 'test' comes from Settings → "Send a test reminder".
+    if (parts[0] == 'test') {
+      final sample = InviteEvent(
+        id: 'test',
+        name: 'Sharma Sangeet',
+        date: DateTime.now(),
+        hour: 18,
+        minute: 0,
+        venue: 'Taj Hall',
+      );
+      _push('Test message', [sample],
+          (short) => DigestBuilder.digest([sample], template, short: short));
+      return;
+    }
+
     if (parts.length != 2) return;
     final date = DateTime.tryParse(parts[1]);
     if (date == null) return;
+    final tomorrow = parts[0] == 'tomorrow';
     final events = (await ref.read(eventsProvider.future))
         .where((e) =>
             e.date == DateTime(date.year, date.month, date.day) &&
-            (parts[0] == 'tomorrow'
-                ? e.reminderLead.evening
-                : e.reminderLead.morning))
+            (tomorrow ? e.reminderLead.evening : e.reminderLead.morning))
         .toList();
     if (events.isEmpty) return;
-    final template = (await ref.read(settingsProvider.future)).template;
-    await ShareService.shareBuilt(
+    _push(
+      tomorrow ? 'Tomorrow\'s invites' : 'Today\'s invites',
       events,
-      (short) => DigestBuilder.digest(
-        events,
-        template,
-        prefix: parts[0] == 'tomorrow' ? 'Tomorrow' : 'Today',
-        short: short,
-      ),
+      (short) => DigestBuilder.digest(events, template,
+          prefix: tomorrow ? 'Tomorrow' : 'Today', short: short),
     );
+  }
+
+  void _push(String title, List<InviteEvent> events,
+      String Function(Map<String, String>) build) {
+    navigatorKey.currentState?.push(MaterialPageRoute(
+      builder: (_) =>
+          MessagePreviewScreen(title: title, events: events, build: build),
+    ));
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Eventza',
+        navigatorKey: navigatorKey,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: const HomeScreen(),

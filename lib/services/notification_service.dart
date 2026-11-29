@@ -121,8 +121,8 @@ class NotificationService {
         id: 9999,
         at: tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1)),
         title: 'Eventza test reminder',
-        body: 'Reminders are working on this device.',
-        payload: '',
+        body: 'Reminders are working. Tap to see a sample message.',
+        payload: 'test',
       );
 
   Future<void> _scheduleOne({

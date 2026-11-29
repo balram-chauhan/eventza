@@ -3,7 +3,7 @@ main = "src/index.js"
 compatibility_date = "2025-01-01"
 
 [vars]
-MODEL = "gemini-flash-latest"
+MODELS = "gemini-flash-latest,gemini-flash-lite-latest"
 
 # Per-IP rate limit: 10 scans per minute.
 [[unsafe.bindings]]

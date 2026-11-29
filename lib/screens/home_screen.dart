@@ -12,8 +12,8 @@ import '../providers.dart';
 import '../services/digest_builder.dart';
 import '../services/gemini_parser.dart';
 import '../services/settings_store.dart';
-import '../services/share_service.dart';
 import '../theme.dart';
+import 'message_preview_screen.dart';
 import 'review_screen.dart';
 import 'settings_screen.dart';
 
@@ -62,7 +62,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     final picked = await ImagePicker()
-        .pickImage(source: source, maxWidth: 2000, imageQuality: 85);
+        .pickImage(source: source, maxWidth: 1600, imageQuality: 80);
     if (picked == null || !mounted) return;
 
     setState(() => _busy = true);
@@ -198,8 +198,17 @@ class _EventList extends ConsumerWidget {
       if (todays.isNotEmpty)
         _TodayBanner(
           count: todays.length,
-          onShare: () => ShareService.shareBuilt(todays,
-              (short) => DigestBuilder.digest(todays, template, short: short)),
+          onShare: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => MessagePreviewScreen(
+                title: "Today's invites",
+                events: todays,
+                build: (short) =>
+                    DigestBuilder.digest(todays, template, short: short),
+              ),
+            ),
+          ),
         ),
       ..._grouped(context, ref, upcoming),
       if (past.isNotEmpty) ...[
@@ -316,8 +325,17 @@ class _EventTile extends ConsumerWidget {
           trailing: IconButton(
             tooltip: 'Send to family on WhatsApp',
             icon: const Icon(Icons.share_outlined, color: Brand.teal),
-            onPressed: () => ShareService.shareBuilt([event],
-                (short) => DigestBuilder.onDemand(event, template, short)),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => MessagePreviewScreen(
+                  title: event.name,
+                  events: [event],
+                  build: (short) =>
+                      DigestBuilder.onDemand(event, template, short),
+                ),
+              ),
+            ),
           ),
           onTap: () => Navigator.push(
             context,

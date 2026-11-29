@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -76,40 +77,56 @@ class GeminiParser {
             'generativelanguage.googleapis.com',
             '/v1beta/models/$model:generateContent',
           );
-    final http.Response res;
-    try {
-      res = await _client
-          .post(
-            uri,
-            headers: {
-              'Content-Type': 'application/json',
-              if (usesProxy) 'x-eventza-token': proxyToken,
-              if (!usesProxy) 'x-goog-api-key': apiKey ?? '',
-            },
-            body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {'text': prompt},
-                    {
-                      'inline_data': {
-                        'mime_type': _mime(image.path),
-                        'data': base64Encode(bytes),
-                      },
-                    },
-                  ],
-                },
-              ],
-              'generationConfig': {
-                'responseMimeType': 'application/json',
-                'responseSchema': _schema,
-                'temperature': 0,
+    final payload = jsonEncode({
+      'contents': [
+        {
+          'parts': [
+            {'text': prompt},
+            {
+              'inline_data': {
+                'mime_type': _mime(image.path),
+                'data': base64Encode(bytes),
               },
-            }),
-          )
-          .timeout(const Duration(seconds: 60));
-    } on SocketException {
-      throw ParseException('No internet connection. Try again online.');
+            },
+          ],
+        },
+      ],
+      'generationConfig': {
+        'responseMimeType': 'application/json',
+        'responseSchema': _schema,
+        'temperature': 0,
+      },
+    });
+    final headers = {
+      'Content-Type': 'application/json',
+      if (usesProxy) 'x-eventza-token': proxyToken,
+      if (!usesProxy) 'x-goog-api-key': apiKey ?? '',
+    };
+
+    // Gemini is often briefly overloaded (503/429). Retry those quickly; retry a
+    // timeout only once so a scan never hangs for minutes.
+    const retryStatuses = {429, 500, 502, 503, 504};
+    http.Response? res;
+    var timeouts = 0;
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      try {
+        res = await _client
+            .post(uri, headers: headers, body: payload)
+            .timeout(const Duration(seconds: 50));
+      } on TimeoutException {
+        if (++timeouts >= 2) {
+          throw ParseException(
+              'Gemini is taking too long right now. Please try again in a minute.');
+        }
+        continue;
+      } on SocketException {
+        throw ParseException('No internet connection. Try again online.');
+      }
+      if (!retryStatuses.contains(res.statusCode)) break;
+      if (attempt < 3) await Future<void>.delayed(Duration(seconds: 2 * attempt));
+    }
+    if (res == null) {
+      throw ParseException('Gemini did not respond. Please try again.');
     }
 
     if (res.statusCode != 200) {
@@ -117,6 +134,10 @@ class GeminiParser {
       try {
         detail = (jsonDecode(res.body)['error']['message'] as String?) ?? '';
       } catch (_) {}
+      if (res.statusCode == 503 || res.statusCode == 429) {
+        throw ParseException(
+            'Gemini is busy right now (${res.statusCode}). Please try again in a minute.');
+      }
       throw ParseException('Gemini error ${res.statusCode}. $detail'.trim());
     }
     return parseResponse(res.body, image.path, lead);
