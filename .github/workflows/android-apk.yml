@@ -1,0 +1,40 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/optimistic-meitner-78iko9]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      # The proxy URL and app token come from repository secrets, so they are
+      # never committed. See worker/README.md.
+      - name: Build release APK
+        run: >
+          flutter build apk --release
+          --dart-define=EVENTZA_API_URL=${{ secrets.EVENTZA_API_URL }}
+          --dart-define=EVENTZA_APP_TOKEN=${{ secrets.EVENTZA_APP_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eventza-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
