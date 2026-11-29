@@ -36,8 +36,9 @@ class _MessagePreviewScreenState extends State<MessagePreviewScreen> {
   }
 
   Future<void> _load() async {
-    final short = await UrlShortener()
-        .shortenAll(DigestBuilder.linksFor(widget.events));
+    final short = await UrlShortener().shortenAll(
+      DigestBuilder.linksFor(widget.events),
+    );
     if (!mounted) return;
     setState(() {
       _text.text = widget.build(short);
@@ -60,7 +61,9 @@ class _MessagePreviewScreenState extends State<MessagePreviewScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text('This message is ready to send. You can edit it first.'),
+                const Text(
+                  'This message is ready to send. You can edit it first.',
+                ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _text,
@@ -80,12 +83,17 @@ class _MessagePreviewScreenState extends State<MessagePreviewScreen> {
                     final messenger = ScaffoldMessenger.of(context);
                     await Clipboard.setData(ClipboardData(text: _text.text));
                     messenger.showSnackBar(
-                        const SnackBar(content: Text('Message copied')));
+                      const SnackBar(
+                        content: Text('Message copied'),
+                        backgroundColor: Brand.green,
+                      ),
+                    );
                   },
                   icon: const Icon(Icons.copy, color: Brand.teal),
                   label: const Text('Copy message'),
                   style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48)),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
                 ),
               ],
             ),

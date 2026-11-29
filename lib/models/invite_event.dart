@@ -41,29 +41,28 @@ class InviteEvent {
     String? address,
     String? sourceImage,
     ReminderLead? reminderLead,
-  }) =>
-      InviteEvent(
-        id: id,
-        name: name ?? this.name,
-        date: date ?? this.date,
-        hour: clearTime ? null : (hour ?? this.hour),
-        minute: clearTime ? null : (minute ?? this.minute),
-        venue: venue ?? this.venue,
-        address: address ?? this.address,
-        sourceImage: sourceImage ?? this.sourceImage,
-        reminderLead: reminderLead ?? this.reminderLead,
-      );
+  }) => InviteEvent(
+    id: id,
+    name: name ?? this.name,
+    date: date ?? this.date,
+    hour: clearTime ? null : (hour ?? this.hour),
+    minute: clearTime ? null : (minute ?? this.minute),
+    venue: venue ?? this.venue,
+    address: address ?? this.address,
+    sourceImage: sourceImage ?? this.sourceImage,
+    reminderLead: reminderLead ?? this.reminderLead,
+  );
 
   Map<String, Object?> toMap() => {
-        'id': id,
-        'event_name': name,
-        'date': _ymd(date),
-        'time': hasTime ? '${_pad(hour!)}:${_pad(minute ?? 0)}' : null,
-        'venue': venue,
-        'address': address,
-        'source_image': sourceImage,
-        'reminder_lead': reminderLead.name,
-      };
+    'id': id,
+    'event_name': name,
+    'date': _ymd(date),
+    'time': hasTime ? '${_pad(hour!)}:${_pad(minute ?? 0)}' : null,
+    'venue': venue,
+    'address': address,
+    'source_image': sourceImage,
+    'reminder_lead': reminderLead.name,
+  };
 
   factory InviteEvent.fromMap(Map<String, Object?> m) {
     final d = DateTime.parse(m['date']! as String);

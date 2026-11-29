@@ -25,8 +25,9 @@ class ShareService {
     List<InviteEvent> events,
     String Function(Map<String, String> short) build,
   ) async {
-    final short =
-        await UrlShortener().shortenAll(DigestBuilder.linksFor(events));
+    final short = await UrlShortener().shortenAll(
+      DigestBuilder.linksFor(events),
+    );
     await toWhatsApp(build(short));
   }
 }

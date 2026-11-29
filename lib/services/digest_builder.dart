@@ -15,10 +15,13 @@ class DigestBuilder {
       dates = '${f.format(start)}/${f.format(end)}';
     } else {
       final f = DateFormat('yyyyMMdd');
-      dates = '${f.format(e.date)}/${f.format(e.date.add(const Duration(days: 1)))}';
+      dates =
+          '${f.format(e.date)}/${f.format(e.date.add(const Duration(days: 1)))}';
     }
-    final location = [e.venue, if ((e.address ?? '').isNotEmpty) e.address]
-        .join(', ');
+    final location = [
+      e.venue,
+      if ((e.address ?? '').isNotEmpty) e.address,
+    ].join(', ');
     return Uri.https('calendar.google.com', '/calendar/render', {
       'action': 'TEMPLATE',
       'text': e.name,
@@ -34,9 +37,11 @@ class DigestBuilder {
   }
 
   /// Applies the editable per-event template.
-  static String eventLine(InviteEvent e, String template,
-          [Map<String, String> short = const {}]) =>
-      template
+  static String eventLine(
+    InviteEvent e,
+    String template, [
+    Map<String, String> short = const {},
+  ]) => template
       .replaceAll('{event_name}', e.name)
       .replaceAll('{time}', formatTime(e))
       .replaceAll('{venue}', e.venue)
@@ -64,14 +69,20 @@ class DigestBuilder {
     return short[full] ?? full;
   }
 
-  static String onDemand(InviteEvent e, String template,
-          [Map<String, String> short = const {}]) =>
+  static String onDemand(
+    InviteEvent e,
+    String template, [
+    Map<String, String> short = const {},
+  ]) =>
       'New invite added: ${eventLine(e, template, short)}'
       '${_calendarTail([e], template, short)}';
 
   /// Links are appended only when the template doesn't already embed them.
   static String _calendarTail(
-      List<InviteEvent> events, String template, Map<String, String> short) {
+    List<InviteEvent> events,
+    String template,
+    Map<String, String> short,
+  ) {
     if (template.contains('{calendar_link}')) return '';
     return '. Add to calendar: ${events.map((e) => _link(e, short)).join(' · ')}';
   }

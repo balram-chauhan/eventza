@@ -25,7 +25,7 @@ bool get usesProxy => proxyUrl.isNotEmpty;
 /// directly with a developer-supplied key.
 class GeminiParser {
   GeminiParser({this.apiKey, required this.model, http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   final String? apiKey;
   final String model;
@@ -62,7 +62,8 @@ class GeminiParser {
   }) async {
     final now = today ?? DateTime.now();
     final bytes = await image.readAsBytes();
-    final prompt = 'This is a photo of an invitation (e.g. a wedding with '
+    final prompt =
+        'This is a photo of an invitation (e.g. a wedding with '
         'several ceremonies such as haldi, mehendi, sangeet, wedding, '
         'reception). Extract EVERY separate event as its own entry with name '
         '(include the family/host name if shown, e.g. "Sharma Sangeet"), '
@@ -116,14 +117,17 @@ class GeminiParser {
       } on TimeoutException {
         if (++timeouts >= 2) {
           throw ParseException(
-              'Gemini is taking too long right now. Please try again in a minute.');
+            'Gemini is taking too long right now. Please try again in a minute.',
+          );
         }
         continue;
       } on SocketException {
         throw ParseException('No internet connection. Try again online.');
       }
       if (!retryStatuses.contains(res.statusCode)) break;
-      if (attempt < 3) await Future<void>.delayed(Duration(seconds: 2 * attempt));
+      if (attempt < 3) {
+        await Future<void>.delayed(Duration(seconds: 2 * attempt));
+      }
     }
     if (res == null) {
       throw ParseException('Gemini did not respond. Please try again.');
@@ -136,7 +140,8 @@ class GeminiParser {
       } catch (_) {}
       if (res.statusCode == 503 || res.statusCode == 429) {
         throw ParseException(
-            'Gemini is busy right now (${res.statusCode}). Please try again in a minute.');
+          'Gemini is busy right now (${res.statusCode}). Please try again in a minute.',
+        );
       }
       throw ParseException('Gemini error ${res.statusCode}. $detail'.trim());
     }
@@ -150,8 +155,9 @@ class GeminiParser {
     ReminderLead lead,
   ) {
     try {
-      final text = jsonDecode(body)['candidates'][0]['content']['parts'][0]
-          ['text'] as String;
+      final text =
+          jsonDecode(body)['candidates'][0]['content']['parts'][0]['text']
+              as String;
       final list = (jsonDecode(text)['events'] as List).cast<Map>();
       const uuid = Uuid();
       return [
@@ -177,7 +183,8 @@ class GeminiParser {
       ];
     } catch (_) {
       throw ParseException(
-          'Could not read any events from that image. Try a clearer photo.');
+        'Could not read any events from that image. Try a clearer photo.',
+      );
     }
   }
 

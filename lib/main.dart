@@ -54,8 +54,9 @@ class _EventzaAppState extends ConsumerState<EventzaApp> {
         minute: 0,
         venue: 'Taj Hall',
       );
-      _push('Test message', [sample],
-          (short) => DigestBuilder.digest([sample], template, short: short));
+      _push('Test message', [
+        sample,
+      ], (short) => DigestBuilder.digest([sample], template, short: short));
       return;
     }
 
@@ -64,33 +65,44 @@ class _EventzaAppState extends ConsumerState<EventzaApp> {
     if (date == null) return;
     final tomorrow = parts[0] == 'tomorrow';
     final events = (await ref.read(eventsProvider.future))
-        .where((e) =>
-            e.date == DateTime(date.year, date.month, date.day) &&
-            (tomorrow ? e.reminderLead.evening : e.reminderLead.morning))
+        .where(
+          (e) =>
+              e.date == DateTime(date.year, date.month, date.day) &&
+              (tomorrow ? e.reminderLead.evening : e.reminderLead.morning),
+        )
         .toList();
     if (events.isEmpty) return;
     _push(
       tomorrow ? 'Tomorrow\'s invites' : 'Today\'s invites',
       events,
-      (short) => DigestBuilder.digest(events, template,
-          prefix: tomorrow ? 'Tomorrow' : 'Today', short: short),
+      (short) => DigestBuilder.digest(
+        events,
+        template,
+        prefix: tomorrow ? 'Tomorrow' : 'Today',
+        short: short,
+      ),
     );
   }
 
-  void _push(String title, List<InviteEvent> events,
-      String Function(Map<String, String>) build) {
-    navigatorKey.currentState?.push(MaterialPageRoute(
-      builder: (_) =>
-          MessagePreviewScreen(title: title, events: events, build: build),
-    ));
+  void _push(
+    String title,
+    List<InviteEvent> events,
+    String Function(Map<String, String>) build,
+  ) {
+    navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) =>
+            MessagePreviewScreen(title: title, events: events, build: build),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Eventza',
-        navigatorKey: navigatorKey,
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        home: const HomeScreen(),
-      );
+    title: 'Eventza',
+    navigatorKey: navigatorKey,
+    debugShowCheckedModeBanner: false,
+    theme: buildTheme(),
+    home: const HomeScreen(),
+  );
 }

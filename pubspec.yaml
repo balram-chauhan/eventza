@@ -62,12 +62,15 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
 flutter:
+  assets:
+    - assets/brand/mark_tile.png
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -104,3 +107,14 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/brand/icon_primary.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#F5A623"
+  adaptive_icon_foreground: assets/brand/icon_adaptive_fg.png
+  adaptive_icon_monochrome: assets/brand/icon_monochrome.png
+  image_path_ios_dark_transparent: assets/brand/icon_dark_transparent.png
+  desaturate_tinted_to_grayscale_ios: true

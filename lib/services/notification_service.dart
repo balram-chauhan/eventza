@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -31,7 +32,7 @@ class NotificationService {
 
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_stat_eventza'),
         iOS: DarwinInitializationSettings(),
       ),
       onDidReceiveNotificationResponse: (r) {
@@ -50,12 +51,20 @@ class NotificationService {
   }
 
   Future<bool> requestPermissions() async {
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    final ios = _plugin.resolvePlatformSpecificImplementation<
-        IOSFlutterLocalNotificationsPlugin>();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
     final a = await android?.requestNotificationsPermission();
-    final i = await ios?.requestPermissions(alert: true, badge: true, sound: true);
+    final i = await ios?.requestPermissions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
     return (a ?? true) && (i ?? true);
   }
 
@@ -80,12 +89,16 @@ class NotificationService {
       DateTime eventDate,
     ) async {
       if (!at.isAfter(now) || scheduled >= _maxScheduled) return;
-      final sorted = [...list]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+      final sorted = [...list]
+        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
       final ymd = eventDate.toIso8601String().substring(0, 10);
       await _scheduleOne(
         id: id++,
         at: at,
-        title: DigestBuilder.notificationTitle(sorted.length, tomorrow: tomorrow),
+        title: DigestBuilder.notificationTitle(
+          sorted.length,
+          tomorrow: tomorrow,
+        ),
         body: sorted.map((e) => e.name).join(' · '),
         payload: '${tomorrow ? 'tomorrow' : 'today'}|$ymd',
       );
@@ -98,7 +111,13 @@ class NotificationService {
       final evening = all.where((e) => e.reminderLead.evening).toList();
       if (morning.isNotEmpty) {
         await schedule(
-          tz.TZDateTime(tz.local, date.year, date.month, date.day, s.morningHour),
+          tz.TZDateTime(
+            tz.local,
+            date.year,
+            date.month,
+            date.day,
+            s.morningHour,
+          ),
           morning,
           false,
           date,
@@ -118,12 +137,12 @@ class NotificationService {
 
   /// Debug aid: a reminder in ~1 minute that opens today's digest flow.
   Future<void> scheduleTest() => _scheduleOne(
-        id: 9999,
-        at: tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1)),
-        title: 'Eventza test reminder',
-        body: 'Reminders are working. Tap to see a sample message.',
-        payload: 'test',
-      );
+    id: 9999,
+    at: tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1)),
+    title: 'Eventza test reminder',
+    body: 'Reminders are working. Tap to see a sample message.',
+    payload: 'test',
+  );
 
   Future<void> _scheduleOne({
     required int id,
@@ -132,10 +151,14 @@ class NotificationService {
     required String body,
     required String payload,
   }) async {
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    final ios = _plugin.resolvePlatformSpecificImplementation<
-        IOSFlutterLocalNotificationsPlugin>();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
     if (android != null) {
       await android.zonedSchedule(
         id: id,
@@ -149,6 +172,8 @@ class NotificationService {
           channelDescription: 'Daily digest of your wedding invites',
           importance: Importance.high,
           priority: Priority.high,
+          icon: 'ic_stat_eventza',
+          color: Color(0xFFF5A623),
         ),
         // Inexact keeps us clear of the exact-alarm permission; a digest
         // landing a few minutes late is fine.

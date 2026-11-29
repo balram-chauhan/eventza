@@ -9,6 +9,8 @@ enum ReminderLead {
   bool get morning => this == morningOf || this == both;
   bool get evening => this == eveningBefore || this == both;
 
-  static ReminderLead fromName(String? name) => ReminderLead.values
-      .firstWhere((e) => e.name == name, orElse: () => ReminderLead.morningOf);
+  static ReminderLead fromName(String? name) => ReminderLead.values.firstWhere(
+    (e) => e.name == name,
+    orElse: () => ReminderLead.morningOf,
+  );
 }

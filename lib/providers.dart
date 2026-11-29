@@ -9,8 +9,9 @@ final dbProvider = Provider((_) => EventDb());
 final settingsStoreProvider = Provider((_) => SettingsStore());
 final notificationProvider = Provider((_) => NotificationService());
 
-final settingsProvider =
-    AsyncNotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+final settingsProvider = AsyncNotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
 
 class SettingsNotifier extends AsyncNotifier<AppSettings> {
   @override
@@ -23,8 +24,9 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
   }
 }
 
-final eventsProvider =
-    AsyncNotifierProvider<EventsNotifier, List<InviteEvent>>(EventsNotifier.new);
+final eventsProvider = AsyncNotifierProvider<EventsNotifier, List<InviteEvent>>(
+  EventsNotifier.new,
+);
 
 class EventsNotifier extends AsyncNotifier<List<InviteEvent>> {
   @override

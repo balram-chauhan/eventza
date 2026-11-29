@@ -8,9 +8,9 @@ class EventDb {
   Database? _db;
 
   Future<Database> get _database async => _db ??= await openDatabase(
-        p.join(await getDatabasesPath(), 'eventza.db'),
-        version: 1,
-        onCreate: (db, _) => db.execute('''
+    p.join(await getDatabasesPath(), 'eventza.db'),
+    version: 1,
+    onCreate: (db, _) => db.execute('''
           CREATE TABLE events (
             id TEXT PRIMARY KEY,
             event_name TEXT NOT NULL,
@@ -21,16 +21,21 @@ class EventDb {
             source_image TEXT,
             reminder_lead TEXT NOT NULL
           )'''),
-      );
+  );
 
   Future<List<InviteEvent>> all() async {
-    final rows = await (await _database)
-        .query('events', orderBy: 'date ASC, time ASC');
+    final rows = await (await _database).query(
+      'events',
+      orderBy: 'date ASC, time ASC',
+    );
     return rows.map(InviteEvent.fromMap).toList();
   }
 
-  Future<void> upsert(InviteEvent e) async => (await _database)
-      .insert('events', e.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<void> upsert(InviteEvent e) async => (await _database).insert(
+    'events',
+    e.toMap(),
+    conflictAlgorithm: ConflictAlgorithm.replace,
+  );
 
   Future<void> delete(String id) async =>
       (await _database).delete('events', where: 'id = ?', whereArgs: [id]);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/reminder_lead.dart';
 import '../providers.dart';
 import '../services/digest_builder.dart';
+import '../theme.dart';
 import '../services/gemini_parser.dart';
 import '../services/settings_store.dart';
 import '../models/invite_event.dart';
@@ -42,13 +43,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       template: _template.text.trim().isEmpty
           ? defaultEventTemplate
           : _template.text.trim(),
-      model: _model.text.trim().isEmpty ? defaultGeminiModel : _model.text.trim(),
+      model: _model.text.trim().isEmpty
+          ? defaultGeminiModel
+          : _model.text.trim(),
     );
     await ref.read(settingsStoreProvider).saveApiKey(_key.text);
     await ref.read(settingsProvider.notifier).apply(s);
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Settings saved')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Settings saved'),
+          backgroundColor: Brand.green,
+        ),
+      );
       Navigator.pop(context);
     }
   }
@@ -59,12 +66,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final t = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(
-          hour: morning ? _s.morningHour : _s.eveningHour, minute: 0),
+        hour: morning ? _s.morningHour : _s.eveningHour,
+        minute: 0,
+      ),
     );
     if (t == null) return;
-    setState(() => _s = morning
-        ? _s.copyWith(morningHour: t.hour)
-        : _s.copyWith(eveningHour: t.hour));
+    setState(
+      () => _s = morning
+          ? _s.copyWith(morningHour: t.hour)
+          : _s.copyWith(eveningHour: t.hour),
+    );
   }
 
   @override
@@ -88,16 +99,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       minute: 0,
       venue: 'Taj Hall',
     );
-    final preview = DigestBuilder.digest([sample],
-        _template.text.trim().isEmpty ? defaultEventTemplate : _template.text);
+    final preview = DigestBuilder.digest([
+      sample,
+    ], _template.text.trim().isEmpty ? defaultEventTemplate : _template.text);
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           if (!usesProxy) ...[
-            Text('Developer: Gemini key',
-                style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Developer: Gemini key',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: _key,
@@ -106,10 +120,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               enableSuggestions: false,
               decoration: InputDecoration(
                 labelText: 'Gemini API key',
-                helperText:
-                    'Only for development builds without the proxy. Stored securely on this device.',
+                helperText: 'Only for development builds without the proxy. Stored securely on this device.',
                 suffixIcon: IconButton(
-                  icon: Icon(_hideKey ? Icons.visibility : Icons.visibility_off),
+                  icon: Icon(
+                    _hideKey ? Icons.visibility : Icons.visibility_off,
+                  ),
                   onPressed: () => setState(() => _hideKey = !_hideKey),
                 ),
               ),
@@ -125,8 +140,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 8),
           DropdownButtonFormField<ReminderLead>(
             initialValue: _s.cadence,
-            decoration:
-                const InputDecoration(labelText: 'Default for new invites'),
+            decoration: const InputDecoration(
+              labelText: 'Default for new invites',
+            ),
             items: [
               for (final r in ReminderLead.values)
                 DropdownMenuItem(value: r, child: Text(r.label)),
@@ -146,16 +162,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: () => _pickHour(false),
           ),
           const Divider(height: 40),
-          Text('Message template',
-              style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'Message template',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: _template,
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               labelText: 'Per-event line',
-              helperText:
-                  '{event_name} {time} {venue} {calendar_link}',
+              helperText: '{event_name} {time} {venue} {calendar_link}',
             ),
           ),
           const SizedBox(height: 12),
@@ -179,13 +196,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               final messenger = ScaffoldMessenger.of(context);
               await n.requestPermissions();
               await n.scheduleTest();
-              messenger.showSnackBar(const SnackBar(
-                  content: Text('Test reminder arrives in about 1 minute. '
-                      'Put the app in the background.')));
+              messenger.showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Test reminder arrives in about 1 minute. '
+                    'Put the app in the background.',
+                  ),
+                ),
+              );
             },
             icon: const Icon(Icons.notifications_active_outlined),
             label: const Text('Send a test reminder'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
           ),
           const SizedBox(height: 12),
           FilledButton(onPressed: _save, child: const Text('Save')),

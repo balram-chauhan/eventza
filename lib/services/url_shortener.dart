@@ -35,7 +35,9 @@ class UrlShortener {
   Future<String?> _shorten(String url) async {
     try {
       final res = await _client
-          .get(Uri.https('is.gd', '/create.php', {'format': 'json', 'url': url}))
+          .get(
+            Uri.https('is.gd', '/create.php', {'format': 'json', 'url': url}),
+          )
           .timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
       final short = jsonDecode(res.body)['shorturl'] as String?;

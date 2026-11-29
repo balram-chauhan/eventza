@@ -34,8 +34,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   Future<List<InviteEvent>?> _save() async {
     final valid = _events.where((e) => e.name.trim().isNotEmpty).toList();
     if (valid.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Add at least one event name.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add at least one event name.')),
+      );
       return null;
     }
     setState(() => _saving = true);
@@ -57,8 +58,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       saved,
       (short) => saved.length == 1
           ? DigestBuilder.onDemand(saved.first, template, short)
-          : DigestBuilder.digest(saved, template,
-              prefix: 'New invites added', short: short),
+          : DigestBuilder.digest(
+              saved,
+              template,
+              prefix: 'New invites added',
+              short: short,
+            ),
     );
     if (mounted) Navigator.pop(context, true);
   }
@@ -67,11 +72,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.manual
-            ? 'New event'
-            : widget.editing
-            ? 'Edit event'
-            : 'Review ${_events.length} event${_events.length == 1 ? '' : 's'}'),
+        title: Text(
+          widget.manual
+              ? 'New event'
+              : widget.editing
+              ? 'Edit event'
+              : 'Review ${_events.length} event${_events.length == 1 ? '' : 's'}',
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -79,8 +86,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           if (!widget.editing && !widget.manual)
             const Padding(
               padding: EdgeInsets.only(bottom: 12),
-              child: Text('Check what we read from the invite and fix anything '
-                  'that looks off before saving.'),
+              child: Text(
+                'Check what we read from the invite and fix anything '
+                'that looks off before saving.',
+              ),
             ),
           for (final e in _events)
             Padding(
@@ -88,12 +97,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: EventForm(
                 event: e,
-                onChanged: (n) => _events = [
-                  for (final x in _events) x.id == n.id ? n : x,
-                ],
-                onRemove: _events.length > 1 && !widget.editing && !widget.manual
+                onChanged: (n) =>
+                    _events = [for (final x in _events) x.id == n.id ? n : x],
+                onRemove:
+                    _events.length > 1 && !widget.editing && !widget.manual
                     ? () => setState(
-                        () => _events = _events.where((x) => x.id != e.id).toList())
+                        () => _events = _events
+                            .where((x) => x.id != e.id)
+                            .toList(),
+                      )
                     : null,
               ),
             ),
@@ -107,7 +119,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             onPressed: _saving ? null : _saveAndShare,
             icon: const Icon(Icons.share, color: Brand.teal),
             label: const Text('Save & send to family on WhatsApp'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
           ),
         ],
       ),

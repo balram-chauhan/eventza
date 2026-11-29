@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/invite_event.dart';
 import '../models/reminder_lead.dart';
+import '../theme.dart';
 
 /// Editable card for one event. Calls [onChanged] with every edit.
 class EventForm extends StatefulWidget {
@@ -67,8 +68,8 @@ class _EventFormState extends State<EventForm> {
       elevation: 0,
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.black.withValues(alpha: 0.08)),
+        borderRadius: BorderRadius.circular(Brand.cardRadius),
+        side: const BorderSide(color: Brand.hairline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -109,8 +110,9 @@ class _EventFormState extends State<EventForm> {
             const SizedBox(height: 12),
             TextField(
               controller: _address,
-              decoration:
-                  const InputDecoration(labelText: 'Address (optional)'),
+              decoration: const InputDecoration(
+                labelText: 'Address (optional)',
+              ),
               onChanged: (v) => _emit(_e.copyWith(address: v)),
             ),
             const SizedBox(height: 12),

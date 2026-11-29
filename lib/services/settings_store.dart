@@ -27,14 +27,13 @@ class AppSettings {
     int? eveningHour,
     String? template,
     String? model,
-  }) =>
-      AppSettings(
-        cadence: cadence ?? this.cadence,
-        morningHour: morningHour ?? this.morningHour,
-        eveningHour: eveningHour ?? this.eveningHour,
-        template: template ?? this.template,
-        model: model ?? this.model,
-      );
+  }) => AppSettings(
+    cadence: cadence ?? this.cadence,
+    morningHour: morningHour ?? this.morningHour,
+    eveningHour: eveningHour ?? this.eveningHour,
+    template: template ?? this.template,
+    model: model ?? this.model,
+  );
 }
 
 class SettingsStore {
