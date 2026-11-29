@@ -30,7 +30,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _busy = false;
 
   Future<void> _scan() async {
-    final source = await showModalBottomSheet<ImageSource>(
+    final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (c) => SafeArea(
         child: Column(
@@ -39,18 +39,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ListTile(
               leading: const Icon(Icons.photo_camera),
               title: const Text('Take a photo'),
-              onTap: () => Navigator.pop(c, ImageSource.camera),
+              onTap: () => Navigator.pop(c, 'camera'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
               title: const Text('Upload from gallery'),
-              onTap: () => Navigator.pop(c, ImageSource.gallery),
+              onTap: () => Navigator.pop(c, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_calendar_outlined),
+              title: const Text('Enter manually'),
+              subtitle: const Text('Type the details yourself, no scan'),
+              onTap: () => Navigator.pop(c, 'manual'),
             ),
           ],
         ),
       ),
     );
-    if (source == null || !mounted) return;
+    if (choice == null || !mounted) return;
+
+    if (choice == 'manual') {
+      final settings = await ref.read(settingsProvider.future);
+      if (!mounted) return;
+      final today = _day(DateTime.now());
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReviewScreen(
+            manual: true,
+            events: [
+              InviteEvent(
+                id: const Uuid().v4(),
+                name: '',
+                date: today,
+                venue: '',
+                reminderLead: settings.cadence,
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+    final source =
+        choice == 'camera' ? ImageSource.camera : ImageSource.gallery;
 
     final key = await ref.read(settingsStoreProvider).apiKey();
     if (!usesProxy && (key == null || key.isEmpty)) {
@@ -118,7 +150,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _busy ? null : _scan,
         icon: const Icon(Icons.document_scanner_outlined),
-        label: const Text('Scan invite'),
+        label: const Text('Add invite'),
       ),
       body: Stack(
         children: [
