@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/event_db.dart';
@@ -38,14 +39,24 @@ class EventsNotifier extends AsyncNotifier<List<InviteEvent>> {
       await db.upsert(e);
     }
     state = AsyncData(await db.all());
-    await reschedule();
+    await _safeReschedule();
   }
 
   Future<void> remove(String id) async {
     final db = ref.read(dbProvider);
     await db.delete(id);
     state = AsyncData(await db.all());
-    await reschedule();
+    await _safeReschedule();
+  }
+
+  /// Reminders are secondary: if scheduling fails (permissions, OEM limits)
+  /// the event is still saved and the screen can move on.
+  Future<void> _safeReschedule() async {
+    try {
+      await reschedule().timeout(const Duration(seconds: 10));
+    } catch (e) {
+      debugPrint('Could not schedule reminders: $e');
+    }
   }
 
   Future<void> reschedule() async {

@@ -47,6 +47,11 @@ class GeminiParser {
             },
             'venue': {'type': 'STRING'},
             'address': {'type': 'STRING'},
+            'invited_by': {
+              'type': 'STRING',
+              'description':
+                  'Host/family the invitation is from, e.g. Sharma family',
+            },
           },
           'required': ['event_name', 'date', 'venue'],
         },
@@ -56,21 +61,26 @@ class GeminiParser {
   };
 
   Future<List<InviteEvent>> parse(
-    File image, {
+    List<File> images, {
     required ReminderLead lead,
     DateTime? today,
   }) async {
     final now = today ?? DateTime.now();
-    final bytes = await image.readAsBytes();
+    final two = images.length > 1;
     final prompt =
-        'This is a photo of an invitation (e.g. a wedding with '
+        'You are given ${two ? 'two photos' : 'one photo'} of the same '
+        'invitation${two ? ' (e.g. front and back, or two pages): combine them' : ''}. '
+        'It may be e.g. a wedding with '
         'several ceremonies such as haldi, mehendi, sangeet, wedding, '
         'reception). Extract EVERY separate event as its own entry with name '
         '(include the family/host name if shown, e.g. "Sharma Sangeet"), '
         'date, 24-hour time, venue and street address if present. Today is '
         '${now.toIso8601String().substring(0, 10)}; if the year is missing, '
         'choose the next upcoming occurrence. Leave time empty if not stated. '
-        'Return only JSON.';
+        'Also fill invited_by with the host or family the invitation is from, '
+        'exactly as shown (e.g. "Sharma family", "Mr. & Mrs. Verma"); use the '
+        'same value for every event unless different hosts are shown, and '
+        'leave it empty if not shown. Return only JSON.';
 
     final uri = usesProxy
         ? Uri.parse(proxyUrl)
@@ -83,12 +93,13 @@ class GeminiParser {
         {
           'parts': [
             {'text': prompt},
-            {
-              'inline_data': {
-                'mime_type': _mime(image.path),
-                'data': base64Encode(bytes),
+            for (final image in images)
+              {
+                'inline_data': {
+                  'mime_type': _mime(image.path),
+                  'data': base64Encode(await image.readAsBytes()),
+                },
               },
-            },
           ],
         },
       ],
@@ -145,7 +156,7 @@ class GeminiParser {
       }
       throw ParseException('Gemini error ${res.statusCode}. $detail'.trim());
     }
-    return parseResponse(res.body, image.path, lead);
+    return parseResponse(res.body, images.first.path, lead);
   }
 
   /// Visible for testing.
@@ -176,6 +187,7 @@ class GeminiParser {
               address: ((m['address'] as String?) ?? '').trim().isEmpty
                   ? null
                   : (m['address'] as String).trim(),
+              invitedBy: _clean(m['invited_by']),
               sourceImage: imagePath,
               reminderLead: lead,
             );
@@ -186,6 +198,11 @@ class GeminiParser {
         'Could not read any events from that image. Try a clearer photo.',
       );
     }
+  }
+
+  static String? _clean(Object? v) {
+    final t = (v as String?)?.trim() ?? '';
+    return t.isEmpty ? null : t;
   }
 
   static String _mime(String path) {

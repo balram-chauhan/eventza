@@ -27,6 +27,7 @@ class DigestBuilder {
       'text': e.name,
       'dates': dates,
       'location': location,
+      if (e.hasInvitedBy) 'details': 'Invitation from ${e.invitedBy!.trim()}',
     }).toString();
   }
 
@@ -41,11 +42,20 @@ class DigestBuilder {
     InviteEvent e,
     String template, [
     Map<String, String> short = const {},
-  ]) => template
-      .replaceAll('{event_name}', e.name)
-      .replaceAll('{time}', formatTime(e))
-      .replaceAll('{venue}', e.venue)
-      .replaceAll('{calendar_link}', _link(e, short));
+  ]) {
+    final from = e.hasInvitedBy ? e.invitedBy!.trim() : '';
+    final line = template
+        .replaceAll('{event_name}', e.name)
+        .replaceAll('{time}', formatTime(e))
+        .replaceAll('{venue}', e.venue)
+        .replaceAll('{invited_by}', from)
+        .replaceAll('{calendar_link}', _link(e, short));
+    // Unless the template places it, always say who the invitation is from.
+    if (from.isNotEmpty && !template.contains('{invited_by}')) {
+      return '$line (invitation from $from)';
+    }
+    return line;
+  }
 
   /// "Today: A, 6 PM, Hall · B, 4 PM, Lawns. Add to calendar: l1 · l2"
   /// [prefix] is "Today" or "Tomorrow", or pass [onDemand] for a new invite.

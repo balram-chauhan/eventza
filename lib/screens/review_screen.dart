@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../models/invite_event.dart';
 import '../providers.dart';
 import '../services/digest_builder.dart';
-import '../services/share_service.dart';
 import '../theme.dart';
 import '../widgets/event_form.dart';
+import 'message_preview_screen.dart';
 
 /// Review & correct extracted events (or edit one saved event) before saving.
 class ReviewScreen extends ConsumerStatefulWidget {
@@ -40,32 +40,49 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       return null;
     }
     setState(() => _saving = true);
-    await ref.read(eventsProvider.notifier).save(valid);
-    return valid;
+    try {
+      await ref.read(eventsProvider.notifier).save(valid);
+      return valid;
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Could not save: $e')));
+      }
+      return null;
+    }
   }
+
+  /// Back to the home screen, whatever screens were stacked above it.
+  void _goHome() => Navigator.of(context).popUntil((r) => r.isFirst);
 
   Future<void> _saveAndPop() async {
     final saved = await _save();
-    if (saved != null && mounted) Navigator.pop(context, true);
+    if (saved != null && mounted) _goHome();
   }
 
-  /// Save, then offer the on-demand WhatsApp message right away.
+  /// Save, then show the message with a Share button (back returns home).
   Future<void> _saveAndShare() async {
     final saved = await _save();
-    if (saved == null) return;
+    if (saved == null || !mounted) return;
     final template = (await ref.read(settingsProvider.future)).template;
-    await ShareService.shareBuilt(
-      saved,
-      (short) => saved.length == 1
-          ? DigestBuilder.onDemand(saved.first, template, short)
-          : DigestBuilder.digest(
-              saved,
-              template,
-              prefix: 'New invites added',
-              short: short,
-            ),
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => MessagePreviewScreen(
+          title: 'Share with family',
+          events: saved,
+          build: (short) => saved.length == 1
+              ? DigestBuilder.onDemand(saved.first, template, short)
+              : DigestBuilder.digest(
+                  saved,
+                  template,
+                  prefix: 'New invites added',
+                  short: short,
+                ),
+        ),
+      ),
     );
-    if (mounted) Navigator.pop(context, true);
   }
 
   @override

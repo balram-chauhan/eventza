@@ -26,6 +26,9 @@ class _EventFormState extends State<EventForm> {
   late final _name = TextEditingController(text: widget.event.name);
   late final _venue = TextEditingController(text: widget.event.venue);
   late final _address = TextEditingController(text: widget.event.address ?? '');
+  late final _invitedBy = TextEditingController(
+    text: widget.event.invitedBy ?? '',
+  );
   late InviteEvent _e = widget.event;
 
   void _emit(InviteEvent e) {
@@ -56,6 +59,7 @@ class _EventFormState extends State<EventForm> {
     _name.dispose();
     _venue.dispose();
     _address.dispose();
+    _invitedBy.dispose();
     super.dispose();
   }
 
@@ -80,6 +84,16 @@ class _EventFormState extends State<EventForm> {
               controller: _name,
               decoration: const InputDecoration(labelText: 'Event name'),
               onChanged: (v) => _emit(_e.copyWith(name: v)),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _invitedBy,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Invitation from',
+                hintText: 'e.g. Sharma family',
+              ),
+              onChanged: (v) => _emit(_e.copyWith(invitedBy: v)),
             ),
             const SizedBox(height: 12),
             Row(

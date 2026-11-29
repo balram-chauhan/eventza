@@ -40,11 +40,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ListTile(
               leading: const Icon(Icons.photo_camera),
               title: const Text('Take a photo'),
+              subtitle: const Text(
+                'Add a second photo for the back or another page',
+              ),
               onTap: () => Navigator.pop(c, 'camera'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
               title: const Text('Upload from gallery'),
+              subtitle: const Text('Choose up to 2 images'),
               onTap: () => Navigator.pop(c, 'gallery'),
             ),
             ListTile(
@@ -97,25 +101,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return;
     }
 
-    final picked = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 1600,
-      imageQuality: 80,
-    );
-    if (picked == null || !mounted) return;
+    final picked = await _pickImages(source);
+    if (picked.isEmpty || !mounted) return;
 
     setState(() => _busy = true);
     try {
       final settings = await ref.read(settingsProvider.future);
       // Keep our own copy so the original scan survives cache clean-ups.
-      final saved = await _persistImage(File(picked.path));
+      final saved = [for (final p in picked) await _persistImage(File(p.path))];
       final events = await GeminiParser(
         apiKey: key,
         model: settings.model,
       ).parse(saved, lead: settings.cadence);
       if (!mounted) return;
       if (events.isEmpty) {
-        _snack('No events found in that image.');
+        _snack('No events found in that invitation.');
         return;
       }
       await Navigator.push(
@@ -129,6 +129,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// One or two photos of the same invitation (front/back or two pages).
+  Future<List<XFile>> _pickImages(ImageSource source) async {
+    final picker = ImagePicker();
+    if (source == ImageSource.gallery) {
+      final files = await picker.pickMultiImage(
+        maxWidth: 1600,
+        imageQuality: 80,
+        limit: 2,
+      );
+      if (files.length > 2) _snack('Using the first 2 images.');
+      return files.take(2).toList();
+    }
+    final first = await picker.pickImage(
+      source: source,
+      maxWidth: 1600,
+      imageQuality: 80,
+    );
+    if (first == null || !mounted) return [];
+    final addSecond = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Add a second photo?'),
+        content: const Text(
+          'Invitations often have details on the back or on another page.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Done'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Add second photo'),
+          ),
+        ],
+      ),
+    );
+    if (addSecond == true) {
+      final second = await picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 80,
+      );
+      if (second != null) return [first, second];
+    }
+    return [first];
   }
 
   Future<File> _persistImage(File f) async {
@@ -489,6 +537,16 @@ class _EventCard extends ConsumerWidget {
                         fontSize: 14.5,
                       ),
                     ),
+                    if (event.hasInvitedBy) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Invitation from ${event.invitedBy!.trim()}',
+                        style: const TextStyle(
+                          color: Brand.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                     Row(
                       children: [
                         TextButton(

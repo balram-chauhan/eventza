@@ -98,6 +98,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       hour: 18,
       minute: 0,
       venue: 'Taj Hall',
+      invitedBy: 'Sharma family',
     );
     final preview = DigestBuilder.digest([
       sample,
@@ -172,7 +173,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               labelText: 'Per-event line',
-              helperText: '{event_name} {time} {venue} {calendar_link}',
+              helperText:
+                  '{event_name} {time} {venue} {invited_by} {calendar_link}',
             ),
           ),
           const SizedBox(height: 12),

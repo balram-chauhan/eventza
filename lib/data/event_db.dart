@@ -9,7 +9,12 @@ class EventDb {
 
   Future<Database> get _database async => _db ??= await openDatabase(
     p.join(await getDatabasesPath(), 'eventza.db'),
-    version: 1,
+    version: 2,
+    onUpgrade: (db, from, to) async {
+      if (from < 2) {
+        await db.execute('ALTER TABLE events ADD COLUMN invited_by TEXT');
+      }
+    },
     onCreate: (db, _) => db.execute('''
           CREATE TABLE events (
             id TEXT PRIMARY KEY,
@@ -18,6 +23,7 @@ class EventDb {
             time TEXT,
             venue TEXT NOT NULL,
             address TEXT,
+            invited_by TEXT,
             source_image TEXT,
             reminder_lead TEXT NOT NULL
           )'''),
