@@ -2,5 +2,4 @@
 <!-- The notification icon is looked up by name at runtime, so the release
      resource shrinker would otherwise delete it as "unused". -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_eventza"
-    tools:shrinkMode="strict" />
+    tools:keep="@drawable/ic_stat_eventza" />
