@@ -3,7 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/reminder_lead.dart';
 
-const defaultEventTemplate = '{event_name}, {time}, {venue}';
+const defaultEventTemplate = '{event_name}, {date}, {time}, {venue}';
+
+/// The default before dates were added to messages; saved copies are upgraded.
+const _oldDefaultTemplate = '{event_name}, {time}, {venue}';
 const defaultGeminiModel = 'gemini-flash-latest';
 
 class AppSettings {
@@ -46,10 +49,15 @@ class SettingsStore {
       cadence: ReminderLead.fromName(p.getString('cadence')),
       morningHour: p.getInt('morningHour') ?? 8,
       eveningHour: p.getInt('eveningHour') ?? 20,
-      template: p.getString('template') ?? defaultEventTemplate,
+      template: _template(p.getString('template')),
       model: p.getString('model') ?? defaultGeminiModel,
     );
   }
+
+  static String _template(String? saved) =>
+      (saved == null || saved == _oldDefaultTemplate)
+      ? defaultEventTemplate
+      : saved;
 
   Future<void> save(AppSettings s) async {
     final p = await SharedPreferences.getInstance();

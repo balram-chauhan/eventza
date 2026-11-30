@@ -22,11 +22,28 @@ class EventzaApp extends ConsumerStatefulWidget {
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
-class _EventzaAppState extends ConsumerState<EventzaApp> {
+class _EventzaAppState extends ConsumerState<EventzaApp>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _bootstrap();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Re-create reminders every time the app comes to the foreground, so they
+  /// are never stale after a reboot, time change or app update.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(eventsProvider.notifier).reschedule().catchError((_) {});
+    }
   }
 
   Future<void> _bootstrap() async {

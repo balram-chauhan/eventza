@@ -31,6 +31,12 @@ class DigestBuilder {
     }).toString();
   }
 
+  /// "Sat 5 Dec" (the year is added only when it isn't the current year).
+  static String formatDate(InviteEvent e) {
+    final sameYear = e.date.year == DateTime.now().year;
+    return DateFormat(sameYear ? 'EEE d MMM' : 'EEE d MMM y').format(e.date);
+  }
+
   static String formatTime(InviteEvent e) {
     if (!e.hasTime) return 'time TBA';
     final dt = DateTime(2000, 1, 1, e.hour!, e.minute ?? 0);
@@ -46,15 +52,19 @@ class DigestBuilder {
     final from = e.hasInvitedBy ? e.invitedBy!.trim() : '';
     final line = template
         .replaceAll('{event_name}', e.name)
+        .replaceAll('{date}', formatDate(e))
         .replaceAll('{time}', formatTime(e))
         .replaceAll('{venue}', e.venue)
         .replaceAll('{invited_by}', from)
         .replaceAll('{calendar_link}', _link(e, short));
-    // Unless the template places it, always say who the invitation is from.
+    // Unless the template places them, always say the date and who the
+    // invitation is from.
+    var out = line;
+    if (!template.contains('{date}')) out += ' on ${formatDate(e)}';
     if (from.isNotEmpty && !template.contains('{invited_by}')) {
-      return '$line (invitation from $from)';
+      out += ' (invitation from $from)';
     }
-    return line;
+    return out;
   }
 
   /// "Today: A, 6 PM, Hall · B, 4 PM, Lawns. Add to calendar: l1 · l2"

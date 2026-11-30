@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:eventza/models/invite_event.dart';
 import 'package:eventza/models/reminder_lead.dart';
+import 'package:eventza/services/csv_backup.dart';
 import 'package:eventza/services/digest_builder.dart';
 import 'package:eventza/services/gemini_parser.dart';
 import 'package:eventza/services/settings_store.dart';
@@ -24,6 +25,79 @@ InviteEvent ev(String name, int h, String venue, {int day = 5}) => InviteEvent(
 void main() {
   final sangeet = ev('Sharma Sangeet', 18, 'Taj Hall');
   final mehendi = ev('Verma Mehendi', 16, 'Green Lawns');
+  // Dec 5 2026 is a Saturday; the year only shows once it is no longer current.
+  final d = DigestBuilder.formatDate(sangeet);
+
+  test('the event date is in every message', () {
+    expect(d, startsWith('Sat 5 Dec'));
+    // Custom templates without {date} still get the date.
+    expect(
+      DigestBuilder.eventLine(sangeet, '{event_name} at {venue}'),
+      'Sharma Sangeet at Taj Hall on $d',
+    );
+    // ...and {date} lets you place it yourself, without repeating it.
+    expect(
+      DigestBuilder.eventLine(sangeet, '{date}: {event_name}'),
+      '$d: Sharma Sangeet',
+    );
+  });
+
+  test('old saved default template is upgraded to include the date', () async {
+    SharedPreferences.setMockInitialValues({
+      'template': '{event_name}, {time}, {venue}',
+    });
+    expect((await SettingsStore().load()).template, defaultEventTemplate);
+    expect(defaultEventTemplate, contains('{date}'));
+    SharedPreferences.setMockInitialValues({'template': 'custom {venue}'});
+    expect((await SettingsStore().load()).template, 'custom {venue}');
+  });
+
+  test('CSV export then import returns identical events', () {
+    final tricky = InviteEvent(
+      id: 'abc-1',
+      name: 'Sharma, "Sangeet"\nNight',
+      date: DateTime(2026, 12, 5),
+      hour: 18,
+      minute: 30,
+      venue: 'Taj Hall, Delhi',
+      address: '12 MG Road',
+      invitedBy: 'Mr. & Mrs. Sharma',
+      reminderLead: ReminderLead.both,
+    );
+    final noTime = InviteEvent(
+      id: 'abc-2',
+      name: 'Reception',
+      date: DateTime(2027, 1, 2),
+      venue: '',
+    );
+    final csv = CsvBackup.encode([tricky, noTime]);
+    expect(csv.startsWith('\uFEFFid,event_name,date,time,'), isTrue);
+    final back = CsvBackup.decode(csv);
+    expect(back.skipped, 0);
+    expect(back.events.length, 2);
+    final a = back.events[0];
+    expect(a.id, 'abc-1');
+    expect(a.name, tricky.name);
+    expect(a.venue, 'Taj Hall, Delhi');
+    expect(a.invitedBy, 'Mr. & Mrs. Sharma');
+    expect(a.hour, 18);
+    expect(a.minute, 30);
+    expect(a.reminderLead, ReminderLead.both);
+    final b = back.events[1];
+    expect(b.hasTime, isFalse);
+    expect(b.address, isNull);
+    expect(b.invitedBy, isNull);
+    expect(b.date, DateTime(2027, 1, 2));
+  });
+
+  test('CSV import tolerates Excel line endings and rejects other files', () {
+    const text =
+        'id,event_name,date,time,venue\r\nx1,Haldi,2026-12-04,10:00,Villa\r\n,,,\r\nx2,Bad,not-a-date,,\r\n';
+    final r = CsvBackup.decode(text);
+    expect(r.events.single.name, 'Haldi');
+    expect(r.skipped, 1);
+    expect(() => CsvBackup.decode('a,b\n1,2'), throwsFormatException);
+  });
 
   test('map round trip', () {
     final back = InviteEvent.fromMap(sangeet.toMap());
@@ -37,7 +111,7 @@ void main() {
     final text = DigestBuilder.digest([sangeet, mehendi], defaultEventTemplate);
     expect(
       text.startsWith(
-        'Today: Sharma Sangeet, 6 PM, Taj Hall · Verma Mehendi, 4 PM, Green Lawns. Add to calendar: https://calendar.google.com/',
+        'Today: Sharma Sangeet, $d, 6 PM, Taj Hall · Verma Mehendi, $d, 4 PM, Green Lawns. Add to calendar: https://calendar.google.com/',
       ),
       isTrue,
     );
@@ -46,11 +120,11 @@ void main() {
   test('tomorrow prefix and on-demand wording', () {
     expect(
       DigestBuilder.digest([sangeet], defaultEventTemplate, prefix: 'Tomorrow'),
-      startsWith('Tomorrow: Sharma Sangeet, 6 PM, Taj Hall.'),
+      startsWith('Tomorrow: Sharma Sangeet, $d, 6 PM, Taj Hall.'),
     );
     expect(
       DigestBuilder.onDemand(sangeet, defaultEventTemplate),
-      startsWith('New invite added: Sharma Sangeet, 6 PM, Taj Hall.'),
+      startsWith('New invite added: Sharma Sangeet, $d, 6 PM, Taj Hall.'),
     );
   });
 
@@ -73,15 +147,18 @@ void main() {
     final e = sangeet.copyWith(invitedBy: 'Sharma family');
     expect(
       DigestBuilder.eventLine(e, defaultEventTemplate),
-      'Sharma Sangeet, 6 PM, Taj Hall (invitation from Sharma family)',
+      'Sharma Sangeet, $d, 6 PM, Taj Hall (invitation from Sharma family)',
     );
     // A template that places {invited_by} itself is not doubled up.
-    final custom = DigestBuilder.eventLine(e, '{event_name} by {invited_by}');
-    expect(custom, 'Sharma Sangeet by Sharma family');
+    final custom = DigestBuilder.eventLine(
+      e,
+      '{event_name} by {invited_by} {date}',
+    );
+    expect(custom, 'Sharma Sangeet by Sharma family $d');
     // Nothing is added when there is no host.
     expect(
       DigestBuilder.eventLine(sangeet, defaultEventTemplate),
-      'Sharma Sangeet, 6 PM, Taj Hall',
+      'Sharma Sangeet, $d, 6 PM, Taj Hall',
     );
     final link = Uri.parse(DigestBuilder.calendarLink(e));
     expect(link.queryParameters['details'], 'Invitation from Sharma family');

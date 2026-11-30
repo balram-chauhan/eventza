@@ -22,6 +22,27 @@ jobs:
           cache: true
 
       - run: flutter pub get
+
+      # A stable signing key lets each new APK install OVER the old one and keep
+      # its data. Without the secrets the build is debug-signed (see README).
+      - name: Set up release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::No signing key configured: this APK is debug-signed and cannot be installed over a previous build. Export your data (Settings > Backup) first."
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > android/release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
       - run: flutter analyze
       - run: flutter test
 
