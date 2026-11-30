@@ -34,6 +34,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   AppSettings _s = const AppSettings();
   bool _ready = false;
   List<ScheduledReminder> _upcoming = const [];
+  ReminderDiagnostics? _diag;
   bool _hideKey = true;
 
   @override
@@ -47,7 +48,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _key.text = await ref.read(settingsStoreProvider).apiKey() ?? '';
     _template.text = _s.template;
     _model.text = _s.model;
-    _upcoming = await ref.read(notificationProvider).upcoming();
+    await _refreshStatus(rebuild: false);
     if (mounted) setState(() => _ready = true);
   }
 
@@ -112,9 +113,74 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// "Test now" shows a notification immediately: if it fails, notifications
+  /// are blocked. "Test in 1 min" checks scheduled alarms: if only this one
+  /// fails, the phone is blocking background alarms (battery settings).
+  Future<void> _runTest({required bool now}) async {
+    final n = ref.read(notificationProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await n.requestPermissions();
+      if (now) {
+        await n.showTestNow();
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Sent. You should see it in the notification bar.'),
+          ),
+        );
+      } else {
+        await n.scheduleTest();
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Scheduled. Close the app and wait about a minute.'),
+          ),
+        );
+      }
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Test failed: $e'),
+          duration: const Duration(seconds: 8),
+        ),
+      );
+    }
+    await _refreshStatus();
+  }
+
+  Future<void> _refreshStatus({bool rebuild = true}) async {
+    final n = ref.read(notificationProvider);
+    _upcoming = await n.upcoming();
+    _diag = await n.diagnostics();
+    if (rebuild && mounted) setState(() {});
+  }
+
+  Widget _check(String label, bool? ok, {String? hint}) {
+    if (ok == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            ok ? Icons.check_circle : Icons.error,
+            size: 16,
+            color: ok ? Brand.green : Colors.red.shade600,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              ok || hint == null ? label : '$label. $hint',
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _reminderStatus() {
     final fmt = DateFormat('EEE d MMM, h:mm a');
-    final tzName = ref.read(notificationProvider).timeZoneName;
+    final d = _diag;
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
@@ -127,30 +193,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Scheduled reminders',
+            'Reminder status',
             style: Theme.of(context).textTheme.labelMedium,
           ),
           const SizedBox(height: 6),
+          if (d != null) ...[
+            _check(
+              d.notificationsEnabled == true
+                  ? 'Notifications allowed'
+                  : 'Notifications are blocked',
+              d.notificationsEnabled,
+              hint: 'Turn them on in Settings → Apps → Eventza → Notifications',
+            ),
+            _check(
+              d.exactAlarmsAllowed == true
+                  ? 'On-time alarms allowed'
+                  : 'On-time alarms not allowed',
+              d.exactAlarmsAllowed,
+              hint: 'Reminders may arrive late. Allow "Alarms & reminders" for Eventza',
+            ),
+            _check(
+              '${d.pendingCount} reminder${d.pendingCount == 1 ? '' : 's'} scheduled',
+              d.pendingCount > 0 || _upcoming.isEmpty,
+              hint: 'Some saved reminders are missing',
+            ),
+            if (d.lastError != null)
+              _check('Last problem: ${d.lastError}', false),
+          ],
+          const SizedBox(height: 6),
           if (_upcoming.isEmpty)
             const Text(
-              'None scheduled. Reminders are set when an event is saved.',
-              style: TextStyle(color: Brand.muted),
+              'No upcoming reminders. They are set when an event is saved.',
+              style: TextStyle(color: Brand.muted, fontSize: 13),
             )
-          else
+          else ...[
+            const Text('Next:', style: TextStyle(fontSize: 13)),
             for (final r in _upcoming.take(4))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('${fmt.format(r.at)}  ·  ${r.body}'),
+              Text(
+                '${fmt.format(r.at)}  ·  ${r.body}',
+                style: const TextStyle(fontSize: 13),
               ),
-          const SizedBox(height: 4),
+          ],
+          const SizedBox(height: 6),
           Text(
-            'Time zone: $tzName',
+            'Time zone: ${d?.timeZone ?? '…'}',
             style: const TextStyle(color: Brand.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 4),
           const Text(
-            'If a reminder does not arrive, allow unrestricted battery use for '
-            'Eventza in your phone settings (Apps → Eventza → Battery).',
+            'If reminders still do not arrive, set Eventza to unrestricted '
+            'battery use (Apps → Eventza → Battery).',
             style: TextStyle(color: Brand.muted, fontSize: 12.5),
           ),
         ],
@@ -159,6 +251,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _save() async {
+    // Keep the messenger so the toast can show on the screen we return to.
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     final s = _s.copyWith(
       template: _template.text.trim().isEmpty
           ? defaultEventTemplate
@@ -167,34 +262,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ? defaultGeminiModel
           : _model.text.trim(),
     );
-    await ref.read(settingsStoreProvider).saveApiKey(_key.text);
-    await ref.read(settingsProvider.notifier).apply(s);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+    try {
+      if (!usesProxy) {
+        await ref.read(settingsStoreProvider).saveApiKey(_key.text);
+      }
+      await ref.read(settingsProvider.notifier).apply(s);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not save settings: $e')),
+      );
+      return;
+    }
+    navigator.pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
         const SnackBar(
           content: Text('Settings saved'),
           backgroundColor: Brand.green,
+          duration: Duration(seconds: 3),
         ),
       );
-      Navigator.pop(context);
-    }
   }
 
-  String _hourLabel(int h) => TimeOfDay(hour: h, minute: 0).format(context);
+  String _timeLabel(int h, int m) =>
+      TimeOfDay(hour: h, minute: m).format(context);
 
-  Future<void> _pickHour(bool morning) async {
+  Future<void> _pickTime(bool morning) async {
     final t = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(
         hour: morning ? _s.morningHour : _s.eveningHour,
-        minute: 0,
+        minute: morning ? _s.morningMinute : _s.eveningMinute,
       ),
     );
     if (t == null) return;
     setState(
       () => _s = morning
-          ? _s.copyWith(morningHour: t.hour)
-          : _s.copyWith(eveningHour: t.hour),
+          ? _s.copyWith(morningHour: t.hour, morningMinute: t.minute)
+          : _s.copyWith(eveningHour: t.hour, eveningMinute: t.minute),
     );
   }
 
@@ -273,16 +379,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Morning digest time'),
-            trailing: Text(_hourLabel(_s.morningHour)),
-            onTap: () => _pickHour(true),
+            trailing: Text(_timeLabel(_s.morningHour, _s.morningMinute)),
+            onTap: () => _pickTime(true),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Evening-before digest time'),
-            trailing: Text(_hourLabel(_s.eveningHour)),
-            onTap: () => _pickHour(false),
+            trailing: Text(_timeLabel(_s.eveningHour, _s.eveningMinute)),
+            onTap: () => _pickTime(false),
           ),
           _reminderStatus(),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _runTest(now: true),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
+                  child: const Text('Test now'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _runTest(now: false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
+                  child: const Text('Test in 1 min'),
+                ),
+              ),
+            ],
+          ),
           const Divider(height: 40),
           Text(
             'Message template',
@@ -310,28 +440,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onPressed: () =>
                 setState(() => _template.text = defaultEventTemplate),
             child: const Text('Reset to default'),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final n = ref.read(notificationProvider);
-              final messenger = ScaffoldMessenger.of(context);
-              await n.requestPermissions();
-              await n.scheduleTest();
-              messenger.showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Test reminder arrives in about 1 minute. '
-                    'Put the app in the background.',
-                  ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.notifications_active_outlined),
-            label: const Text('Send a test reminder'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
           ),
           const Divider(height: 40),
           Text('Backup', style: Theme.of(context).textTheme.titleMedium),

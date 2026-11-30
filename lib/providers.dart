@@ -21,6 +21,8 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
   Future<void> apply(AppSettings s) async {
     await ref.read(settingsStoreProvider).save(s);
     state = AsyncData(s);
+    // New reminder times apply to saved events; a scheduling problem must
+    // not make saving the settings fail.
     await ref.read(eventsProvider.notifier).reschedule();
   }
 }
@@ -60,8 +62,15 @@ class EventsNotifier extends AsyncNotifier<List<InviteEvent>> {
   }
 
   Future<void> reschedule() async {
-    final events = state.value ?? await future;
-    final settings = await ref.read(settingsProvider.future);
-    await ref.read(notificationProvider).reschedule(events, settings);
+    try {
+      final events = state.value ?? await future;
+      final settings = await ref.read(settingsProvider.future);
+      await ref
+          .read(notificationProvider)
+          .reschedule(events, settings)
+          .timeout(const Duration(seconds: 20));
+    } catch (e) {
+      debugPrint('Could not schedule reminders: $e');
+    }
   }
 }

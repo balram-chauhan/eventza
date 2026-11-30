@@ -48,12 +48,26 @@ class _EventzaAppState extends ConsumerState<EventzaApp>
 
   Future<void> _bootstrap() async {
     final notifications = ref.read(notificationProvider);
-    await notifications.init();
-    await notifications.requestPermissions();
-    notifications.taps.listen(_openDigest);
+    // Each step is isolated: a failure in one (e.g. a permission prompt) must
+    // never stop the others from running.
+    try {
+      await notifications.init();
+      notifications.taps.listen(_openDigest);
+    } catch (e) {
+      debugPrint('Notification setup failed: $e');
+    }
+    try {
+      await notifications.requestPermissions();
+    } catch (e) {
+      debugPrint('Notification permission request failed: $e');
+    }
     await ref.read(eventsProvider.notifier).reschedule();
-    final launch = await notifications.launchPayload();
-    if (launch != null) _openDigest(launch);
+    try {
+      final launch = await notifications.launchPayload();
+      if (launch != null) _openDigest(launch);
+    } catch (e) {
+      debugPrint('Launch payload failed: $e');
+    }
   }
 
   /// A digest notification was tapped: show the message with a Share button.

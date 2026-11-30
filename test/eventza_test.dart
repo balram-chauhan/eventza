@@ -52,6 +52,29 @@ void main() {
     expect((await SettingsStore().load()).template, 'custom {venue}');
   });
 
+  test('reminder times keep their minutes (10:30, 9:05)', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = SettingsStore();
+    await store.save(
+      const AppSettings(
+        morningHour: 10,
+        morningMinute: 30,
+        eveningHour: 9,
+        eveningMinute: 5,
+      ),
+    );
+    final back = await store.load();
+    expect(back.morningHour, 10);
+    expect(back.morningMinute, 30);
+    expect(back.eveningHour, 9);
+    expect(back.eveningMinute, 5);
+    // Existing installs that only stored whole hours still load.
+    SharedPreferences.setMockInitialValues({'morningHour': 7});
+    final old = await SettingsStore().load();
+    expect(old.morningHour, 7);
+    expect(old.morningMinute, 0);
+  });
+
   test('CSV export then import returns identical events', () {
     final tricky = InviteEvent(
       id: 'abc-1',

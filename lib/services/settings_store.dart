@@ -14,6 +14,8 @@ class AppSettings {
     this.cadence = ReminderLead.morningOf,
     this.morningHour = 8,
     this.eveningHour = 20,
+    this.morningMinute = 0,
+    this.eveningMinute = 0,
     this.template = defaultEventTemplate,
     this.model = defaultGeminiModel,
   });
@@ -21,6 +23,8 @@ class AppSettings {
   final ReminderLead cadence;
   final int morningHour;
   final int eveningHour;
+  final int morningMinute;
+  final int eveningMinute;
   final String template;
   final String model;
 
@@ -28,12 +32,16 @@ class AppSettings {
     ReminderLead? cadence,
     int? morningHour,
     int? eveningHour,
+    int? morningMinute,
+    int? eveningMinute,
     String? template,
     String? model,
   }) => AppSettings(
     cadence: cadence ?? this.cadence,
     morningHour: morningHour ?? this.morningHour,
     eveningHour: eveningHour ?? this.eveningHour,
+    morningMinute: morningMinute ?? this.morningMinute,
+    eveningMinute: eveningMinute ?? this.eveningMinute,
     template: template ?? this.template,
     model: model ?? this.model,
   );
@@ -49,6 +57,8 @@ class SettingsStore {
       cadence: ReminderLead.fromName(p.getString('cadence')),
       morningHour: p.getInt('morningHour') ?? 8,
       eveningHour: p.getInt('eveningHour') ?? 20,
+      morningMinute: p.getInt('morningMinute') ?? 0,
+      eveningMinute: p.getInt('eveningMinute') ?? 0,
       template: _template(p.getString('template')),
       model: p.getString('model') ?? defaultGeminiModel,
     );
@@ -64,6 +74,8 @@ class SettingsStore {
     await p.setString('cadence', s.cadence.name);
     await p.setInt('morningHour', s.morningHour);
     await p.setInt('eveningHour', s.eveningHour);
+    await p.setInt('morningMinute', s.morningMinute);
+    await p.setInt('eveningMinute', s.eveningMinute);
     await p.setString('template', s.template);
     await p.setString('model', s.model);
   }
